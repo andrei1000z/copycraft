@@ -84,3 +84,40 @@ function autoJ(){if(!SET.aj||!P.gnd||P.sneak||P.ride||P.inW||I.jump||!(Math.abs(
 {const t0=tick;tick=function(){let j=false;if(W.on&&!W.wait&&!OPEN&&!paused&&!P.dead)j=autoJ();if(j)I.jump=true;t0();if(j)I.jump=false}}
 // ---- cine intră nu apare în capul altcuiva
 {let jt=0;const t0=tick;tick=function(){t0();if(!NET.on||NET.host||!W.on||W.wait||P.dead){jt=0;return}if(++jt<60&&NP.some(q=>Math.hypot(q.x-P.x,q.z-P.z)<.9&&Math.abs(q.y-P.y)<2))for(let r=2;r<7;r++)for(let a=0;a<8;a++){const x=Math.floor(P.x+Math.cos(a*.785)*r)+.5,z=Math.floor(P.z+Math.sin(a*.785)*r)+.5;for(const dy of[0,1,-1,2,-2])if(loaded(Math.floor(x),Math.floor(z))&&opq(gb(Math.floor(x),Math.floor(P.y)+dy-1,Math.floor(z)))&&!cols(x-.3,Math.floor(P.y)+dy+.01,z-.3,x+.3,Math.floor(P.y)+dy+1.8,z+.3).length){P.x=P.px=x;P.z=P.pz=z;P.y=P.py=Math.floor(P.y)+dy;jt=60;return}}}}
+// ---- albine, stupi, ouă (starea stă în bloc, deci ajunge și la ceilalți jucători)
+const isHive=v=>/^(bee_nest|beehive)$/.test(bn(v)),BFLOW=/^(dandelion|golden_dandelion|poppy|blue_orchid|allium|azure_bluet|.*_tulip|oxeye_daisy|cornflower|lily_of_the_valley|torchflower|wither_rose|sunflower|lilac|rose_bush|peony|pitcher_plant|flowering_azalea.*|pink_petals|wildflowers|cherry_leaves|open_eyeblossom|spore_blossom)$/;
+for(const n of['turtle_egg','sniffer_egg','frogspawn'])if(BID[n]!==undefined)RTK[BID[n]]=1;
+const angerB=(x,y,z)=>{const p=nearP({x,y,z});for(const e of ENTS)if(e.id=='bee'&&!e.dead&&Math.hypot(e.x-x,e.y-y,e.z-z)<16){if(e.rem)NET.take(e,()=>{});if(p.mode!=1){e.ang=600;e.tgt=p}}};
+const smoky=(x,y,z)=>{for(let q=1;q<6;q++){const v=gb(x,y-q,z);if(/campfire/.test(bn(v)))return true;if(opq(v))return false}return false};
+function seekB(e,r,h,f,k=70){for(let i=0;i<k;i++){const x=Math.floor(e.x)+ri(-r,r),y=Math.floor(e.y)+ri(-h,h),z=Math.floor(e.z)+ri(-r,r);if(f(gb(x,y,z),x,y,z))return[x,y,z]}return null}
+function scanB(e,r,h,f){let b=null,bd=1e9;const X=Math.floor(e.x),Y=Math.floor(e.y),Z=Math.floor(e.z);for(let y=-h;y<=h;y++)for(let z=-r;z<=r;z++)for(let x=-r;x<=r;x++)if(f(gb(X+x,Y+y,Z+z))){const d=x*x+y*y+z*z;if(d<bd){bd=d;b=[X+x,Y+y,Z+z]}}return b}
+function flyTo(e,x,y,z){e.wp=[x,z,e.age+60,0];e.vy+=clamp((y-e.y)*.04,-.06,.06);return Math.hypot(e.x-x,e.y-y,e.z-z)}
+function beeAI(e){if(e.ang>0||e.tgt||e.lead||e.love>0||e.baby)return;const night=W.dim==0&&(W.time%24000>12542||W.rain>0);
+ if(e.hive&&loaded(e.hive[0],e.hive[2])&&!isHive(gb(...e.hive))){const[x,y,z]=e.hive,p=nearP(e);e.hive=null;if(dist(p,e)<10&&!smoky(x,y,z))angerB(x,y,z);return}
+ if(!e.hive){if(e.age%40==0)e.hive=scanB(e,10,5,isHive);if(!e.hive)return}
+ const H=e.hive,F=[[0,-1],[0,1],[-1,0],[1,0]].map(q=>[H[0]+q[0],H[2]+q[1]]).find(q=>isAir(gb(q[0],H[1],q[1])))||[H[0],H[2]];
+ if(e.pol||night){if(e.pol&&e.age%6==0)parts2(e.x,e.y,e.z,'#f6d84a',1);const d=flyTo(e,F[0]+.5,H[1]+.3,F[1]+.5);
+  if(e.pol&&e.age%30==0){const x=Math.floor(e.x),z=Math.floor(e.z);for(let y=Math.floor(e.y);y>e.y-4;y--){const v=gb(x,y,z);if(SH.kind[v&2047]=='crop'){rtick(x,y,z,v);break}if(opq(v))break}}
+  if(e.pol&&d<1.5){e.pol=0;e.bz=ri(200,500);const v=gb(...H),h=v>>13;if(h<5)sb(H[0],H[1],H[2],v+(1<<13))}return}
+ const far=Math.hypot(e.x-H[0],e.z-H[2]);if(far>14){flyTo(e,F[0]+.5,H[1]+1,F[1]+.5);e.fl=null;return}if(e.bz>0){e.bz--;return}
+ if(!e.fl){if(e.age%15==0)e.fl=seekB(e,9,6,v=>BFLOW.test(bn(v)),250);e.ft=0;return}
+ if(!BFLOW.test(bn(gb(...e.fl)))||++e.ft>600){e.fl=null;return}
+ if(flyTo(e,e.fl[0]+.5,e.fl[1]+.7,e.fl[2]+.5)<1.3&&(e.st2=(e.st2||0)+1)>60){e.st2=0;e.fl=null;e.pol=1}}
+function layAI(e){const T=e.id=='turtle';if(!e.spot){if(e.age%10==0)e.spot=seekB(e,T?14:8,4,(v,x,y,z)=>isAir(v)&&(T?/sand$/.test(bn(gb(x,y-1,z))):bn(gb(x,y-1,z))=='water'));return}
+ const[x,y,z]=e.spot;e.wp=[x+.5,z+.5,e.age+60,0];if(Math.hypot(e.x-x-.5,e.z-z-.5)<1.6||(e.lt=(e.lt||0)+1)>600){if(isAir(gb(x,y,z))){sb(x,y,z,mk(T?'turtle_egg':'frogspawn',T?ri(0,3):0));snd('place',x,y,z,mk('sand'))}e.eggs=0;e.spot=null;e.lt=0}}
+function crushE(x,y,z,v){const c=v>>11&3;snd('break',x,y,z,mk('glass'));sb(x,y,z,c?v-(1<<11):0)}
+{const t0=tickMob;tickMob=function(e){if(!e.dead){if(e.id=='bee')beeAI(e);else if(e.eggs&&!e.baby)layAI(e);else if(e.host||/zombie|husk|drowned/.test(e.id)){if(e.age%60==0&&!e.tgt){const q=seekB(e,8,2,v=>bn(v)=='turtle_egg');if(q)e.wp=[q[0]+.5,q[2]+.5,e.age+90,0]}if(e.age%20==0){const x=Math.floor(e.x),y=Math.floor(e.y+.1),z=Math.floor(e.z),v=gb(x,y,z);if(bn(v)=='turtle_egg'&&rnd()<.3)crushE(x,y,z,v)}}}
+ if(e.id=='tadpole'&&(e.gw=(e.gw||0)+1)>24000){e.dead=1;addMob('frog',e.x,e.y+.2,e.z,{keep:1});return}
+ const b=e.baby;t0(e);if(e.id=='turtle'&&b&&!e.baby&&!e.dead)dropI(e.x,e.y+.3,e.z,st('turtle_scute'))}
+const r0=rtick;rtick=function(x,y,z,v){const n=bn(v);
+ if(n=='turtle_egg'){if(!/sand$/.test(bn(gb(x,y-1,z))))return;const t=W.time%24000;if(!(t>20500&&t<22500)&&rnd()>.03)return;const m=v>>11,k=m>>2;if(k<2){sb(x,y,z,v+(1<<13));snd('break',x,y,z,mk('glass'));return}sb(x,y,z,0);for(let i=0;i<=(m&3);i++)addMob('turtle',x+.3+i*.15,y+.1,z+.5,{baby:1,grow:24000,keep:1});return}
+ if(n=='sniffer_egg'){if(rnd()>(bn(gb(x,y-1,z))=='moss_block'?.34:.17))return;const m=v>>11;if(m<2){sb(x,y,z,v+(1<<11));snd('break',x,y,z,mk('glass'));return}sb(x,y,z,0);addMob('sniffer',x+.5,y+.1,z+.5,{baby:1,grow:48000,keep:1});return}
+ if(n=='frogspawn'){if(rnd()>.2)return;sb(x,y,z,0);for(let i=ri(2,5);i--;)addMob('tadpole',x+.5,y-.6,z+.5,{keep:1,grow:24000});return}
+ r0(x,y,z,v)};
+const ub=useBlock;useBlock=function(x,y,z,v,s){const i=s&&s.i;if(isHive(v)&&(i=='glass_bottle'||i=='shears')){if(v>>13<5){toast2('Mierea nu e gata: '+(v>>13)+' din 5');return true}const r=ub(x,y,z,v,s);if(r){sb(x,y,z,v&8191);if(i=='shears')useDur(s);snd(i=='shears'?'shear':'drink',x,y,z);if(!smoky(x,y,z))angerB(x,y,z)}return r}return ub(x,y,z,v,s)};
+const u0=useOn;useOn=function(h,s){const n=bn(h.v),i=s&&s.i,{x,y,z}=h;
+ if(n=='turtle_egg'&&i=='turtle_egg'&&(h.v>>11&3)<3){sb(x,y,z,h.v+(1<<11));consume(s);return true}
+ return u0(h,s)};
+let pf=0;const k0=tick;tick=function(){const f=P.fallD;k0();if(W.on&&!P.dead&&pf>.6&&P.fallD==0){const x=Math.floor(P.x),y=Math.floor(P.y-.05),z=Math.floor(P.z),v=gb(x,y,z);if(bn(v)=='turtle_egg')crushE(x,y,z,v)}pf=P.fallD;
+ if(W.on&&W.tick%12==0)for(const e of ENTS)if(e.id=='bee'&&e.hive&&dist(e,P)<24&&gb(...e.hive)>>13>=5)parts2(e.hive[0]+rnd(),e.hive[1]-.05,e.hive[2]+rnd(),'#f0a020',1)}}
+const toast2=t=>chat(t);

@@ -1,6 +1,6 @@
 // Multiplayer. Fiecare jucător simulează ce e lângă el; gazda ține lumea salvată.
 // Transporturi: camera live a paginii (claude room), WebRTC prin PeerJS, sau BroadcastChannel pentru teste.
-const VER=3,ME=P;let NP=[];// NP: ceilalți jucători din aceeași dimensiune
+const VER=4,ME=P;let NP=[];// NP: ceilalți jucători din aceeași dimensiune
 const NET={on:false,host:false,id:Math.random().toString(36).slice(2,8),code:'',peers:new Map(),q:[],big:[],blk:[],tr:null,ents:new Map(),n:0,mq:new Map(),pre:[],hot:new Map(),bad:new Map(),tk:0,tt:0,cbs:new Map(),claims:new Map(),stat:{tx:0,rx:0},
 send(t,d,to){if(this.tr)this.q.push([t,d,to||0])},
 flush(){if(!this.tr||!this.q.length)return;const max=this.tr.max,by=new Map();for(const[t,d,to]of this.q){let l=by.get(to);if(!l)by.set(to,l=[]);l.push([t,d])}this.q=[];for(const[to,l]of by){let cur=[],sz=60;const push=()=>{if(cur.length){this.big.push({f:this.id,to,m:cur});cur=[];sz=60}};for(const m of l){const s=JSON.stringify(m),n=blen(s);if(n>max-80){push();const id=(this.n++).toString(36),step=Math.floor((max-200)/3),k=Math.ceil(s.length/step);for(let i=0;i<k;i++)this.big.push({f:this.id,to,m:[['#',[id,i,k,s.slice(i*step,i*step+step)]]]})}else{if(sz+n>max)push();cur.push(m);sz+=n+1}}push()}},
