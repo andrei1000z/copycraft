@@ -92,13 +92,18 @@ const smoky=(x,y,z)=>{for(let q=1;q<6;q++){const v=gb(x,y-q,z);if(/campfire/.tes
 function seekB(e,r,h,f,k=70){for(let i=0;i<k;i++){const x=Math.floor(e.x)+ri(-r,r),y=Math.floor(e.y)+ri(-h,h),z=Math.floor(e.z)+ri(-r,r);if(f(gb(x,y,z),x,y,z))return[x,y,z]}return null}
 function scanB(e,r,h,f){let b=null,bd=1e9;const X=Math.floor(e.x),Y=Math.floor(e.y),Z=Math.floor(e.z);for(let y=-h;y<=h;y++)for(let z=-r;z<=r;z++)for(let x=-r;x<=r;x++)if(f(gb(X+x,Y+y,Z+z))){const d=x*x+y*y+z*z;if(d<bd){bd=d;b=[X+x,Y+y,Z+z]}}return b}
 function flyTo(e,x,y,z){e.wp=[x,z,e.age+60,0];e.vy+=clamp((y-e.y)*.04,-.06,.06);return Math.hypot(e.x-x,e.y-y,e.z-z)}
+const inHive=e=>e.id=='bee'&&e.t=='mob'&&isHive(gb(Math.floor(e.x),Math.floor(e.y+.2),Math.floor(e.z))),hiveN=(x,y,z)=>ENTS.filter(e=>e.id=='bee'&&!e.dead&&Math.floor(e.x)==x&&Math.floor(e.y+.2)==y&&Math.floor(e.z)==z);
+function beeIn(e){if(!e.inh)return false;const H=e.hive;if(!H||!isHive(gb(...H))){e.inh=0;e.hive=null;const p=nearP(e);if(dist(p,e)<10&&p.mode!=1&&!smoky(Math.floor(e.x),Math.floor(e.y),Math.floor(e.z))){e.ang=600;e.tgt=p}return false}
+ e.x=H[0]+.5;e.y=H[1]+.2;e.z=H[2]+.5;e.vx=e.vy=e.vz=0;e.fire=0;if(e.baby&&e.grow&&--e.grow<=0)e.baby=0;const night=W.dim==0&&(W.time%24000>12542||W.rain>0);if(--e.inh>1||night){e.inh=Math.max(e.inh,2);return true}
+ const F=[[0,-1],[0,1],[-1,0],[1,0]].map(q=>[H[0]+q[0],H[2]+q[1]]).find(q=>isAir(gb(q[0],H[1],q[1])));if(!F){e.inh=20;return true}
+ e.inh=0;if(e.pol){e.pol=0;const v=gb(...H);if(v>>13<5)sb(H[0],H[1],H[2],v+(1<<13))}e.x=F[0]+.5;e.z=F[1]+.5;e.y=H[1]+.3;e.bz=ri(60,300);e.wp=null;return true}
 function beeAI(e){if(e.ang>0||e.tgt||e.lead||e.love>0||e.baby)return;const night=W.dim==0&&(W.time%24000>12542||W.rain>0);
  if(e.hive&&loaded(e.hive[0],e.hive[2])&&!isHive(gb(...e.hive))){const[x,y,z]=e.hive,p=nearP(e);e.hive=null;if(dist(p,e)<10&&!smoky(x,y,z))angerB(x,y,z);return}
  if(!e.hive){if(e.age%40==0)e.hive=scanB(e,10,5,isHive);if(!e.hive)return}
  const H=e.hive,F=[[0,-1],[0,1],[-1,0],[1,0]].map(q=>[H[0]+q[0],H[2]+q[1]]).find(q=>isAir(gb(q[0],H[1],q[1])))||[H[0],H[2]];
  if(e.pol||night){if(e.pol&&e.age%6==0)parts2(e.x,e.y,e.z,'#f6d84a',1);const d=flyTo(e,F[0]+.5,H[1]+.3,F[1]+.5);
   if(e.pol&&e.age%30==0){const x=Math.floor(e.x),z=Math.floor(e.z);for(let y=Math.floor(e.y);y>e.y-4;y--){const v=gb(x,y,z);if(SH.kind[v&2047]=='crop'){rtick(x,y,z,v);break}if(opq(v))break}}
-  if(e.pol&&d<1.5){e.pol=0;e.bz=ri(200,500);const v=gb(...H),h=v>>13;if(h<5)sb(H[0],H[1],H[2],v+(1<<13))}return}
+  if(d<1.5&&hiveN(...H).length<3)e.inh=e.pol?2400:600;return}
  const far=Math.hypot(e.x-H[0],e.z-H[2]);if(far>14){flyTo(e,F[0]+.5,H[1]+1,F[1]+.5);e.fl=null;return}if(e.bz>0){e.bz--;return}
  if(!e.fl){if(e.age%15==0)e.fl=seekB(e,9,6,v=>BFLOW.test(bn(v)),250);e.ft=0;return}
  if(!BFLOW.test(bn(gb(...e.fl)))||++e.ft>600){e.fl=null;return}
@@ -106,7 +111,7 @@ function beeAI(e){if(e.ang>0||e.tgt||e.lead||e.love>0||e.baby)return;const night
 function layAI(e){const T=e.id=='turtle';if(!e.spot){if(e.age%10==0)e.spot=seekB(e,T?14:8,4,(v,x,y,z)=>isAir(v)&&(T?/sand$/.test(bn(gb(x,y-1,z))):bn(gb(x,y-1,z))=='water'));return}
  const[x,y,z]=e.spot;e.wp=[x+.5,z+.5,e.age+60,0];if(Math.hypot(e.x-x-.5,e.z-z-.5)<1.6||(e.lt=(e.lt||0)+1)>600){if(isAir(gb(x,y,z))){sb(x,y,z,mk(T?'turtle_egg':'frogspawn',T?ri(0,3):0));snd('place',x,y,z,mk('sand'))}e.eggs=0;e.spot=null;e.lt=0}}
 function crushE(x,y,z,v){const c=v>>11&3;snd('break',x,y,z,mk('glass'));sb(x,y,z,c?v-(1<<11):0)}
-{const t0=tickMob;tickMob=function(e){if(!e.dead){if(e.id=='bee')beeAI(e);else if(e.eggs&&!e.baby)layAI(e);else if(e.host||/zombie|husk|drowned/.test(e.id)){if(e.age%60==0&&!e.tgt){const q=seekB(e,8,2,v=>bn(v)=='turtle_egg');if(q)e.wp=[q[0]+.5,q[2]+.5,e.age+90,0]}if(e.age%20==0){const x=Math.floor(e.x),y=Math.floor(e.y+.1),z=Math.floor(e.z),v=gb(x,y,z);if(bn(v)=='turtle_egg'&&rnd()<.3)crushE(x,y,z,v)}}}
+{const t0=tickMob;tickMob=function(e){if(!e.dead){if(e.id=='bee'){if(beeIn(e)){e.age++;return}beeAI(e)}else if(e.eggs&&!e.baby)layAI(e);else if(e.host||/zombie|husk|drowned/.test(e.id)){if(e.age%60==0&&!e.tgt){const q=seekB(e,8,2,v=>bn(v)=='turtle_egg');if(q)e.wp=[q[0]+.5,q[2]+.5,e.age+90,0]}if(e.age%20==0){const x=Math.floor(e.x),y=Math.floor(e.y+.1),z=Math.floor(e.z),v=gb(x,y,z);if(bn(v)=='turtle_egg'&&rnd()<.3)crushE(x,y,z,v)}}}
  if(e.id=='tadpole'&&(e.gw=(e.gw||0)+1)>24000){e.dead=1;addMob('frog',e.x,e.y+.2,e.z,{keep:1});return}
  const b=e.baby;t0(e);if(e.id=='turtle'&&b&&!e.baby&&!e.dead)dropI(e.x,e.y+.3,e.z,st('turtle_scute'))}
 const r0=rtick;rtick=function(x,y,z,v){const n=bn(v);
@@ -121,3 +126,8 @@ const u0=useOn;useOn=function(h,s){const n=bn(h.v),i=s&&s.i,{x,y,z}=h;
 let pf=0;const k0=tick;tick=function(){const f=P.fallD;k0();if(W.on&&!P.dead&&pf>.6&&P.fallD==0){const x=Math.floor(P.x),y=Math.floor(P.y-.05),z=Math.floor(P.z),v=gb(x,y,z);if(bn(v)=='turtle_egg')crushE(x,y,z,v)}pf=P.fallD;
  if(W.on&&W.tick%12==0)for(const e of ENTS)if(e.id=='bee'&&e.hive&&dist(e,P)<24&&gb(...e.hive)>>13>=5)parts2(e.hive[0]+rnd(),e.hive[1]-.05,e.hive[2]+rnd(),'#f0a020',1)}}
 const toast2=t=>chat(t);
+
+// stupul cules de distribuitor; stupul luat cu Silk Touch își păstrează albinele și mierea
+{const d0=dispense;dispense=function(x,y,z,v,n){const T=te(x,y,z),d=D6X[v>>11&7],a=x+d[0],b=y+d[1],c=z+d[2],h=gb(a,b,c);if(n=='dispenser'&&T&&T.inv&&isHive(h)&&h>>13>=5){const i=T.inv.findIndex(s=>s&&/^(shears|glass_bottle)$/.test(s.i));if(i>=0){const s=T.inv[i];sb(a,b,c,h&8191);if(s.i=='shears')dropI(a+.5,b+1,c+.5,st('honeycomb',3));else{if(--s.n<=0)T.inv[i]=null;const o=st('honey_bottle');if(!putInv(T.inv,o))dropI(x+.5+d[0],y+.5+d[1],z+.5+d[2],o)}snd('shear',a,b,c);return}}d0(x,y,z,v,n)};
+const b0=breakB;breakB=function(x,y,z,drop=true,tool,ench,by){const v=gb(x,y,z);if(isHive(v)&&drop&&ench&&ench.silk_touch&&W.gr.block_drops&&!(by&&by.mode==1)){const L=hiveN(x,y,z);if(!L.some(e=>e.rem)){for(const e of L){e.dead=1;e.gone=1}parts(x,y,z,v);snd('break',x,y,z,v);sb(x,y,z,0);dropI(x+.5,y+.5,z+.5,st(bn(v),1,{bees:L.length,hon:v>>13}));if(L.length>=3)adv('Total Beelocation');return}}b0(x,y,z,drop,tool,ench,by)};
+const u1=useOn;useOn=function(h,s){const B=s&&/^(bee_nest|beehive)$/.test(s.i)&&(s.bees||s.hon)?{b:s.bees||0,h:s.hon||0}:0,d=FO[h.f],p=[h.x+d[0],h.y+d[1],h.z+d[2]],was=B&&isHive(gb(...p)),r=u1(h,s);if(B&&!was&&isHive(gb(...p))){const v=gb(...p);if(B.h)sb(p[0],p[1],p[2],v&8191|B.h<<13);for(let i=0;i<B.b;i++)addMob('bee',p[0]+.5,p[1]+.2,p[2]+.5,{keep:1,hive:p,inh:100+i*60})}return r}}
